@@ -1,18 +1,18 @@
 # Практика №3 — REST
 
-## Что сделали
+## Что сделал
 
-Мы добавили REST API к первой работе. Веб-формы и API используют один [SupportService](src/main/java/ru/aks/support/service/SupportService.java), поэтому правила создания и удаления записей действуют в обоих интерфейсах.
+Добавил REST API к первой работе. Веб-формы и API используют один [SupportService](src/main/java/ru/aks/support/service/SupportService.java), поэтому правила создания и удаления записей действуют в обоих интерфейсах.
 
-Выбрали **JAX-RS**, так как приложение уже работает на GlassFish и использует EJB. Маршруты описали в [SupportApi](src/main/java/ru/aks/support/api/SupportApi.java) через `@Path` и HTTP-аннотации. В Spring REST для этого использовали бы `@RestController` и конвертеры Spring MVC, что удобнее для проекта второй работы.
+Выбрал **JAX-RS**, потому что приложение уже работает на GlassFish и использует EJB. Маршруты описал в [SupportApi](src/main/java/ru/aks/support/api/SupportApi.java) через `@Path` и HTTP-аннотации. Для проекта второй работы можно было бы использовать Spring REST с `@RestController` и конвертерами Spring MVC.
 
-Списки доступны по `/api/teams` и `/api/tickets`. Для отдельной записи к пути добавляется ID. API поддерживает `GET`, `POST`, `PUT` и `DELETE`. `Content-Type` обозначает формат тела запроса, `Accept` — желаемый формат ответа. В XML-ответ добавляем инструкцию `xml-stylesheet`. По ней [support.xsl](src/main/webapp/xsl/support.xsl) строит списки и карточки со ссылками.
+Списки доступны по `/api/teams` и `/api/tickets`. Для отдельной записи к пути добавляется ID. API поддерживает `GET`, `POST`, `PUT` и `DELETE`. `Content-Type` обозначает формат тела запроса, `Accept` — желаемый формат ответа. В XML-ответ добавил инструкцию `xml-stylesheet`. По ней [support.xsl](src/main/webapp/xsl/support.xsl) строит списки и карточки со ссылками.
 
 ## Как запустить
 
 Нужны **JDK 21, Maven, PostgreSQL 16 и GlassFish 7.0.25 Jakarta EE Platform**. Команды для PowerShell выполняются из папки с `pom.xml`.
 
-**1. Подготовить базу.** В первом подключении нужен пароль администратора `postgres`. Если роль `aks` уже есть, пропускаем команду `CREATE ROLE`. Для подключения под `aks` используем локальный учебный пароль `aks_demo`. Базу создаём и заполняем один раз.
+**1. Подготовить базу.** Для подключения под `postgres` нужен пароль администратора. Если роль `aks` уже существует, команду `CREATE ROLE` можно пропустить. Локальный учебный пароль для `aks` — `aks_demo`. База создаётся и заполняется один раз.
 
 ```powershell
 $psql = "$env:ProgramFiles\PostgreSQL\16\bin\psql.exe"
@@ -21,7 +21,7 @@ $psql = "$env:ProgramFiles\PostgreSQL\16\bin\psql.exe"
 & $psql -h 127.0.0.1 -U aks -d aks_support_rest -v ON_ERROR_STOP=1 -f .\db\init.sql
 ```
 
-**2. Подключить GlassFish и развернуть WAR.** В примере GlassFish расположен в `C:\dev\glassfish7`. Драйвер PostgreSQL 42.7.7 помещаем в `glassfish\domains\domain1\lib` внутри этой папки перед запуском. Если домен уже работает, начинаем с настройки пула. Пул и JDBC-ресурс создаём один раз. [Скачать GlassFish 7](https://glassfish.org/download_gf7.html) · [Скачать JDBC-драйвер](https://repo.maven.apache.org/maven2/org/postgresql/postgresql/42.7.7/postgresql-42.7.7.jar)
+**2. Подключить GlassFish и развернуть WAR.** В примере GlassFish расположен в `C:\dev\glassfish7`. Перед запуском драйвер PostgreSQL 42.7.7 нужно положить в `glassfish\domains\domain1\lib` внутри папки GlassFish. Если домен уже работает, шаг запуска домена можно пропустить. Пул и JDBC-ресурс нужно создать один раз. [Скачать GlassFish 7](https://glassfish.org/download_gf7.html) · [Скачать JDBC-драйвер](https://repo.maven.apache.org/maven2/org/postgresql/postgresql/42.7.7/postgresql-42.7.7.jar)
 
 ```powershell
 $asadmin = "C:\dev\glassfish7\bin\asadmin.bat"
@@ -33,7 +33,7 @@ mvn package
 & $asadmin deploy --force=true --name support-rest --contextroot support-rest .\target\support-rest.war
 ```
 
-## Как проверить
+## Как проверяем
 
 **1. Получить список заявок в двух форматах.** Первые две команды возвращают одни и те же записи. В ответе XML сразу после декларации должна быть строка `<?xml-stylesheet ...?>` со ссылкой на `/support-rest/xsl/support.xsl`.
 
@@ -56,6 +56,6 @@ curl.exe -i -X DELETE $uri
 
 **3. Проверить навигацию XSLT.** Открыть [список заявок в HTML](http://localhost:8080/support-rest/api/tickets?format=html) и пройти по ссылкам от заявки к команде и обратно к списку. Здесь тот же XSLT выполняется на сервере. [XML со ссылкой на XSLT](http://localhost:8080/support-rest/api/tickets?format=xml) можно открыть в браузере с поддержкой этого преобразования.
 
-## Как мы проверили
+## Результат проверки
 
-На Linux развернули WAR в GlassFish и выполнили все операции с командами и заявками в обоих форматах. Проверили `201` с `Location` при создании, `204` при удалении, `404` после удаления и `409` при попытке удалить команду с заявками. В PostgreSQL увидели изменённый статус, а в XSLT проверили ссылки на списки и отдельные записи.
+При проверке на Linux отработали операции с командами и заявками в JSON и XML. API вернул `201` с `Location` при создании, `204` при удалении, `404` после удаления и `409` при попытке удалить команду с заявками. Изменённый статус появился в PostgreSQL. В представлении XSLT открылись списки и карточки.

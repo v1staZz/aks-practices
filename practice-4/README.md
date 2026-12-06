@@ -1,18 +1,18 @@
 # Практика №4 — JMS
 
-## Что сделали
+## Что сделал
 
-Мы продолжили REST-версию приложения. При создании, редактировании или удалении команды либо заявки [SupportService](src/main/java/ru/aks/support/service/SupportService.java) отправляет событие в `jms/SupportEvents`. В сообщении записываем операцию, тип и ID сущности, а также значения полей до и после изменения.
+Добавил журнал изменений и почтовые уведомления в REST-версию приложения. При создании, редактировании или удалении команды либо заявки [SupportService](src/main/java/ru/aks/support/service/SupportService.java) отправляет событие в `jms/SupportEvents`. В сообщении предусмотрел операцию, тип и ID сущности, а также значения полей до и после изменения.
 
-Выбрали **Topic**, чтобы одно событие получили оба обработчика. [ChangeLogListener](src/main/java/ru/aks/support/messaging/ChangeLogListener.java) проверяет сообщение и пишет его в `change_log`. [TicketMailListener](src/main/java/ru/aks/support/messaging/TicketMailListener.java) отправляет письмо на адрес команды, если заявка перешла в `CLOSED`. Повторное сохранение закрытой заявки не считается новым закрытием.
+Выбрал **Topic**, чтобы одно событие получили оба обработчика. [ChangeLogListener](src/main/java/ru/aks/support/messaging/ChangeLogListener.java) проверяет сообщение и пишет его в `change_log`. [TicketMailListener](src/main/java/ru/aks/support/messaging/TicketMailListener.java) отправляет письмо на адрес команды, если заявка перешла в `CLOSED`. Повторное сохранение закрытой заявки не считается новым закрытием.
 
-Изменение данных и публикацию сообщения выполняем в одной транзакции JTA. GlassFish координирует PostgreSQL и брокер через XA. Обработчики получают событие после успешного сохранения, поэтому откат изменения не оставляет лишней записи в журнале.
+Изменение данных и публикацию сообщения объединил в одной транзакции JTA. GlassFish координирует PostgreSQL и брокер через XA. Обработчики получают событие после успешного сохранения, поэтому откат изменения не оставляет лишней записи в журнале.
 
 ## Как запустить
 
 Нужны **JDK 21, Maven, PostgreSQL 16, GlassFish 7.0.25 Jakarta EE Platform и Mailpit**. Команды для PowerShell выполняются из папки с `pom.xml`.
 
-**1. Подготовить PostgreSQL.** Проверяем `SHOW max_prepared_transactions`. Если значение равно `0`, выполняем `ALTER SYSTEM` на локальном стенде и перезапускаем службу PostgreSQL. После перезапуска повторный `SHOW` должен показать `10`. Подключаемся под администратором `postgres`.
+**1. Подготовить PostgreSQL.** Для проверки XA нужен параметр `max_prepared_transactions` больше нуля. Если `SHOW` возвращает `0`, нужно выполнить `ALTER SYSTEM` от имени `postgres` и перезапустить PostgreSQL. После перезапуска повторный `SHOW` должен показать `10`.
 
 ```powershell
 $psql = "$env:ProgramFiles\PostgreSQL\16\bin\psql.exe"
@@ -20,7 +20,7 @@ $psql = "$env:ProgramFiles\PostgreSQL\16\bin\psql.exe"
 & $psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c "ALTER SYSTEM SET max_prepared_transactions = 10;"
 ```
 
-Создаём отдельную базу. Если роль `aks` уже есть, пропускаем команду `CREATE ROLE`. Для подключения под `aks` используем локальный учебный пароль `aks_demo`. Оба SQL-скрипта выполняем один раз для пустой базы.
+Для работы нужна отдельная база. Если роль `aks` уже существует, команду `CREATE ROLE` можно пропустить. Локальный учебный пароль для `aks` — `aks_demo`. Оба SQL-скрипта выполняются один раз для пустой базы.
 
 ```powershell
 & $psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE ROLE aks LOGIN PASSWORD 'aks_demo';"
@@ -34,7 +34,7 @@ $psql = "$env:ProgramFiles\PostgreSQL\16\bin\psql.exe"
 docker run --name aks-mailpit -d -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 axllent/mailpit:v1.27.4
 ```
 
-**3. Настроить GlassFish.** В примере GlassFish расположен в `C:\dev\glassfish7`. Драйвер PostgreSQL 42.7.7 помещаем в `glassfish\domains\domain1\lib` внутри этой папки перед запуском. Если домен уже работает, начинаем с настройки пула. JDBC- и JMS-ресурсы создаём один раз. [Скачать GlassFish 7](https://glassfish.org/download_gf7.html) · [Скачать JDBC-драйвер](https://repo.maven.apache.org/maven2/org/postgresql/postgresql/42.7.7/postgresql-42.7.7.jar)
+**3. Настроить GlassFish.** В примере GlassFish расположен в `C:\dev\glassfish7`. Перед запуском драйвер PostgreSQL 42.7.7 нужно положить в `glassfish\domains\domain1\lib` внутри папки GlassFish. Если домен уже работает, шаг запуска домена можно пропустить. JDBC- и JMS-ресурсы нужно создать один раз. [Скачать GlassFish 7](https://glassfish.org/download_gf7.html) · [Скачать JDBC-драйвер](https://repo.maven.apache.org/maven2/org/postgresql/postgresql/42.7.7/postgresql-42.7.7.jar)
 
 ```powershell
 $asadmin = "C:\dev\glassfish7\bin\asadmin.bat"
@@ -49,7 +49,7 @@ mvn package
 & $asadmin deploy --force=true --name support-jms --contextroot support-jms .\target\support-jms.war
 ```
 
-## Как проверить
+## Как проверяем
 
 1. Открыть [формы приложения](http://localhost:8080/support-jms/), создать открытую заявку для команды «Инфраструктура» и запомнить её ID.
 2. Изменить статус на «Закрыта». В [Mailpit](http://localhost:8025/) появится письмо с этим ID в теме и адресом `infra@example.test` в получателях.
@@ -64,6 +64,6 @@ FROM change_log
 ORDER BY logged_at, event_id;
 ```
 
-## Как мы проверили
+## Результат проверки
 
-На Linux провели этот сценарий на GlassFish, PostgreSQL и Mailpit. Изменения делали и через форму, и через REST. Проверили снимки до и после, письмо о закрытии и удаление. Отдельно передали в Topic нетекстовое сообщение и JSON с пропущенными полями. Обработчики пропустили оба. При ошибке на этапе завершения транзакции проверили откат заявки и отсутствие записи об этом изменении.
+На стенде Linux изменения из формы и REST появились в PostgreSQL. В журнале были снимки до и после операции, а в Mailpit пришло письмо о закрытии. Нетекстовое сообщение и JSON с пропущенными полями обработчики пропустили. При ошибке в конце транзакции заявка откатилась, запись об этом изменении в журнале не появилась.
