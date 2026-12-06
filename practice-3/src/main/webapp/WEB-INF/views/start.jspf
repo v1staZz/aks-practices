@@ -1,0 +1,21 @@
+<%@ page pageEncoding="UTF-8" %>
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><c:out value="${heading}"/> · Учёт заявок</title>
+  <link rel="stylesheet" href="<c:url value='/style.css'/>">
+</head>
+<body>
+<c:url var="ticketsUrl" value="/tickets"/>
+<c:url var="teamsUrl" value="/teams"/>
+<nav aria-label="Разделы">
+  <a href="${ticketsUrl}">Заявки</a>
+  <a href="${teamsUrl}">Команды</a>
+</nav>
+<main>
+<h1><c:out value="${heading}"/></h1>
+<c:if test="${not empty error}">
+  <p class="error" role="alert"><c:out value="${error}"/></p>
+</c:if>

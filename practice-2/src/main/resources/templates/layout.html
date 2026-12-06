@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(heading)">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="|${heading} · Учёт заявок|">Учёт заявок</title>
+  <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<nav th:fragment="navigation" aria-label="Разделы">
+  <a th:href="@{/tickets}">Заявки</a>
+  <a th:href="@{/teams}">Команды</a>
+</nav>
+</body>
+</html>
