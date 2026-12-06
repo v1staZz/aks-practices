@@ -4,7 +4,7 @@
 
 Взял модель команд и заявок из первой работы и разработал приложение на Spring MVC. [Скрипт init.sql](db/init.sql) создаёт две таблицы и заполняет их примерами. В классе [Ticket](src/main/java/ru/aks/support/data/Ticket.java) через `@ManyToOne` указал, к какой команде относится заявка.
 
-[SupportController](src/main/java/ru/aks/support/web/SupportController.java) принимает формы и передаёт данные в [SupportService](src/main/java/ru/aks/support/service/SupportService.java). Сервис пометил `@Service`. Репозитории указал в конструкторе, чтобы Spring передавал их при создании сервиса. Для операций записи указал `@Transactional`, а [репозиторий заявок](src/main/java/ru/aks/support/data/TicketRepository.java) выполняет запросы через Spring Data JPA и Hibernate. В [настройках](src/main/resources/application.properties) указал `ddl-auto=validate`. Таблицы создаёт SQL-скрипт, а Hibernate сверяет их с сущностями при запуске.
+Когда в форме меняется статус, [SupportController](src/main/java/ru/aks/support/web/SupportController.java) вызывает [SupportService](src/main/java/ru/aks/support/service/SupportService.java). Сервис получает репозитории через конструктор. Сервис загружает заявку через Spring Data JPA и меняет её статус. Метод `saveTicket()` помечен `@Transactional`, поэтому эта операция выполняется в транзакции. В [настройках](src/main/resources/application.properties) оставил `ddl-auto=validate`, чтобы при старте Hibernate сверял таблицы с сущностями. Таблицы создаёт `init.sql`.
 
 ## Как запустить
 
@@ -36,7 +36,7 @@ java -jar .\target\support-spring-1.0.jar
 
 ## Результат проверки
 
-Проверка на Linux прошла для всех четырёх операций с заявками и командами. После смены статуса запрос вернул `CLOSED` из PostgreSQL. При попытке удалить команду с привязанной заявкой приложение вернуло сообщение с причиной отказа.
+В проверке на Linux после сохранения заявки из формы и изменения её статуса запрос к PostgreSQL вернул `CLOSED`. Попытка удалить команду с заявкой вернула сообщение об отказе. После удаления заявки команда удалилась.
 
 ```sql
 SELECT t.id, t.status, s.name

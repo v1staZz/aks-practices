@@ -4,9 +4,9 @@
 
 Сделал приложение для учёта заявок техподдержки. В двух разделах — «Заявки» и «Команды» — можно смотреть, добавлять, изменять и удалять записи.
 
-У команды может быть несколько заявок, поэтому внешний ключ находится в таблице заявок. `ticket.team_id` ссылается на `support_team.id`. В Java эту связь описал через `@ManyToOne` в [Ticket.java](src/main/java/ru/aks/support/data/Ticket.java). [Скрипт init.sql](db/init.sql) создаёт таблицы и заполняет их примерами.
+У команды может быть несколько заявок. Поэтому `ticket.team_id` ссылается на `support_team.id`, а в [Ticket.java](src/main/java/ru/aks/support/data/Ticket.java) у команды стоит `@ManyToOne`. [init.sql](db/init.sql) создаёт таблицы и добавляет стартовые записи.
 
-Форму принимает [SupportServlet](src/main/java/ru/aks/support/web/SupportServlet.java), а правила работы с данными находятся в [SupportService](src/main/java/ru/aks/support/service/SupportService.java). Это сессионный EJB с `@Stateless`. Он обращается к PostgreSQL через JPA, а данные для страницы сервлет передаёт в JSP. Например, сервис блокирует удаление команды, пока к ней привязаны заявки. Эту связь дополнительно защищает внешний ключ в БД.
+При сохранении заявки [SupportServlet](src/main/java/ru/aks/support/web/SupportServlet.java) передаёт данные из формы в [SupportService](src/main/java/ru/aks/support/service/SupportService.java). Это EJB с `@Stateless`, в котором изменяется JPA-сущность. Сервлет получает обновлённый список при следующем запросе и передаёт его в JSP. В сервисе также проверяется, остались ли заявки у команды перед её удалением. PostgreSQL защищает эту связь внешним ключом.
 
 ## Как запустить
 
@@ -43,7 +43,7 @@ mvn package
 
 ## Результат проверки
 
-На Windows собрал WAR и развернул его через `asadmin`. После изменения заявки «Проверить SSH» запрос в `psql` показал статус `CLOSED`. Проверка полного цикла, включая удаление заявки и команды, также прошла на Linux.
+На Windows собрал WAR и развернул его через `asadmin`. В браузере сменил статус заявки «Проверить SSH» на «Закрыта» и увидел `CLOSED` в `psql`. Удаление заявки и команды проверено в отдельном прогоне на Linux.
 
 ```sql
 SELECT id, title, status FROM ticket ORDER BY id;
